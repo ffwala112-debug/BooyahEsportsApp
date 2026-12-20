@@ -15,11 +15,10 @@ jobs:
 
       - name: Extract Uploaded Project ZIP (if present)
         run: |
-          ZIP_FILE=$(find . -maxdepth 2 -type f -iname "*.zip" | head -n 1)
-          if [ -n "$ZIP_FILE" ]; then
-            echo "Extracting $ZIP_FILE..."
-            unzip -o "$ZIP_FILE" -d extracted_project
-          fi
+          mkdir -p extracted_project
+          find . -maxdepth 3 -type f -iname "*.zip" -exec unzip -o {} -d extracted_project \;
+          ls -la
+          ls -la extracted_project || true
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -33,9 +32,23 @@ jobs:
 
       - name: Place Personal Logo and Intro Audio
         run: |
-          PROJECT_DIR=$(find . -maxdepth 4 -name "build.gradle*" -exec dirname {} \; | head -n 1)
+          SETTINGS_FILE=$(find . -type f \( -name "settings.gradle" -o -name "settings.gradle.kts" \) | head -n 1)
+          if [ -n "$SETTINGS_FILE" ]; then
+            PROJECT_DIR=$(dirname "$SETTINGS_FILE")
+          else
+            BUILD_FILE=$(find . -type f \( -name "build.gradle" -o -name "build.gradle.kts" \) | head -n 1)
+            PROJECT_DIR=$(dirname "$BUILD_FILE")
+          fi
+
+          if [ -z "$PROJECT_DIR" ]; then
+            echo "ERROR: Could not locate Android project root!"
+            find . -maxdepth 4
+            exit 1
+          fi
+
+          echo "Detected Project Root: $PROJECT_DIR"
           APP_RES="$PROJECT_DIR/app/src/main/res"
-          if [ ! -d "$APP_RES" ]; then
+          if [ ! -d "$PROJECT_DIR/app" ] && [ -d "$PROJECT_DIR/src/main" ]; then
             APP_RES="$PROJECT_DIR/src/main/res"
           fi
 
@@ -43,11 +56,12 @@ jobs:
                    "$APP_RES/mipmap-mdpi" "$APP_RES/mipmap-hdpi" \
                    "$APP_RES/mipmap-xhdpi" "$APP_RES/mipmap-xxhdpi" "$APP_RES/mipmap-xxxhdpi"
 
-          LOGO_FILE=$(find . -maxdepth 4 -type f -iname "booyah_logo.png" ! -path "*/res/*" | head -n 1)
+          LOGO_FILE=$(find . -type f -iname "booyah_logo.png" ! -path "*/res/*" | head -n 1)
           if [ -z "$LOGO_FILE" ]; then
-            LOGO_FILE=$(find . -maxdepth 4 -type f -iname "*.png" ! -path "*/res/*" | head -n 1)
+            LOGO_FILE=$(find . -type f -iname "*.png" ! -path "*/res/*" | head -n 1)
           fi
           if [ -n "$LOGO_FILE" ]; then
+            echo "Copying Logo: $LOGO_FILE"
             cp "$LOGO_FILE" "$APP_RES/drawable/booyah_logo.png"
             for dir in mipmap-mdpi mipmap-hdpi mipmap-xhdpi mipmap-xxhdpi mipmap-xxxhdpi; do
               cp "$LOGO_FILE" "$APP_RES/$dir/ic_launcher.png"
@@ -55,17 +69,25 @@ jobs:
             done
           fi
 
-          AUDIO_FILE=$(find . -maxdepth 4 -type f -iname "sfx_splash.mp3" ! -path "*/res/*" | head -n 1)
+          AUDIO_FILE=$(find . -type f -iname "sfx_splash.mp3" ! -path "*/res/*" | head -n 1)
           if [ -z "$AUDIO_FILE" ]; then
-            AUDIO_FILE=$(find . -maxdepth 4 -type f -iname "*.mp3" ! -path "*/res/*" | head -n 1)
+            AUDIO_FILE=$(find . -type f -iname "*.mp3" ! -path "*/res/*" | head -n 1)
           fi
           if [ -n "$AUDIO_FILE" ]; then
+            echo "Copying Audio: $AUDIO_FILE"
             cp "$AUDIO_FILE" "$APP_RES/raw/sfx_splash.mp3"
           fi
 
       - name: Build Debug APK
         run: |
-          GRADLE_DIR=$(find . -maxdepth 4 -name "build.gradle*" -exec dirname {} \; | head -n 1)
+          SETTINGS_FILE=$(find . -type f \( -name "settings.gradle" -o -name "settings.gradle.kts" \) | head -n 1)
+          if [ -n "$SETTINGS_FILE" ]; then
+            GRADLE_DIR=$(dirname "$SETTINGS_FILE")
+          else
+            BUILD_FILE=$(find . -type f \( -name "build.gradle" -o -name "build.gradle.kts" \) | head -n 1)
+            GRADLE_DIR=$(dirname "$BUILD_FILE")
+          fi
+
           cd "$GRADLE_DIR"
           if [ -f "./gradlew" ]; then
             chmod +x gradlew
