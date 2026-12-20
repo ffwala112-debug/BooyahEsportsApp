@@ -29,6 +29,8 @@ jobs:
 
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          accept-android-sdk-licenses: true
 
       - name: Place Personal Logo and Intro Audio
         run: |
@@ -42,7 +44,10 @@ jobs:
                    "$APP_RES/mipmap-mdpi" "$APP_RES/mipmap-hdpi" \
                    "$APP_RES/mipmap-xhdpi" "$APP_RES/mipmap-xxhdpi" "$APP_RES/mipmap-xxxhdpi"
 
-          LOGO_FILE=$(find . -maxdepth 4 -type f \( -iname "*booyah*logo*.png" -o -iname "*.png" \) ! -path "*/res/*" | head -n 1)
+          LOGO_FILE=$(find . -maxdepth 4 -type f -iname "booyah_logo.png" ! -path "*/res/*" | head -n 1)
+          if [ -z "$LOGO_FILE" ]; then
+            LOGO_FILE=$(find . -maxdepth 4 -type f -iname "*.png" ! -path "*/res/*" | head -n 1)
+          fi
           if [ -n "$LOGO_FILE" ]; then
             cp "$LOGO_FILE" "$APP_RES/drawable/booyah_logo.png"
             for dir in mipmap-mdpi mipmap-hdpi mipmap-xhdpi mipmap-xxhdpi mipmap-xxxhdpi; do
@@ -51,7 +56,10 @@ jobs:
             done
           fi
 
-          AUDIO_FILE=$(find . -maxdepth 4 -type f -iname "*.mp3" ! -path "*/res/*" | head -n 1)
+          AUDIO_FILE=$(find . -maxdepth 4 -type f -iname "sfx_splash.mp3" ! -path "*/res/*" | head -n 1)
+          if [ -z "$AUDIO_FILE" ]; then
+            AUDIO_FILE=$(find . -maxdepth 4 -type f -iname "*.mp3" ! -path "*/res/*" | head -n 1)
+          fi
           if [ -n "$AUDIO_FILE" ]; then
             cp "$AUDIO_FILE" "$APP_RES/raw/sfx_splash.mp3"
           fi
